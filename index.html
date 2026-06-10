@@ -1,0 +1,682 @@
+﻿<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simulação: Precipitação de Sulfato de Bário</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-900: #0f172a;
+      --blue: #3b82f6;
+      --blue-soft: #dbeafe;
+      --purple: #a855f7;
+      --purple-soft: #f3e8ff;
+      --amber-soft: #fffbeb;
+      --amber-line: #fde68a;
+      --green-soft: #f0fdf4;
+      --green-line: #bbf7d0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--slate-50);
+      color: var(--slate-900);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0;
+    }
+
+    header {
+      margin-bottom: 22px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.8rem, 4vw, 2.55rem);
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    header p {
+      max-width: 760px;
+      margin: 0 auto;
+      color: var(--slate-600);
+    }
+
+    .panel {
+      background: white;
+      border: 1px solid var(--slate-200);
+      border-radius: 8px;
+      box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+
+    .control {
+      display: grid;
+      gap: 10px;
+    }
+
+    label {
+      font-weight: 700;
+      color: var(--slate-700);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--slate-300);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+    }
+
+    button {
+      min-height: 42px;
+      border: 1px solid var(--slate-300);
+      border-radius: 8px;
+      background: white;
+      color: var(--slate-900);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--slate-100);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 22px;
+    }
+
+    .content {
+      padding: 22px;
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .icon {
+      width: 25px;
+      height: 25px;
+    }
+
+    .beaker {
+      position: relative;
+      width: min(100%, 360px);
+      height: 320px;
+      margin: 0 auto;
+      overflow: hidden;
+      border: 4px solid var(--slate-300);
+      border-top: 0;
+      border-radius: 0 0 28px 28px;
+      background: white;
+    }
+
+    .liquid {
+      position: absolute;
+      inset: auto 0 0;
+      height: 78%;
+      background: #dff1ff;
+    }
+
+    .ion {
+      position: absolute;
+      z-index: 3;
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      box-shadow: 0 1px 4px rgb(15 23 42 / 0.22);
+      animation: drift var(--duration) ease-in-out infinite;
+      animation-delay: var(--delay);
+      opacity: var(--opacity);
+    }
+
+    .ion::after {
+      position: absolute;
+      top: -14px;
+      left: 10px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .ba {
+      background: var(--blue);
+      outline: 2px solid #bfdbfe;
+    }
+
+    .ba::after {
+      content: "2+";
+      color: #1d4ed8;
+    }
+
+    .so4 {
+      background: var(--purple);
+      outline: 2px solid #e9d5ff;
+    }
+
+    .so4::after {
+      content: "2-";
+      color: #7e22ce;
+    }
+
+    .solid-layer {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 4;
+      height: 44%;
+      pointer-events: none;
+    }
+
+    .molecule {
+      position: absolute;
+      width: 50px;
+      height: 34px;
+      transform: rotate(var(--rotate)) scale(var(--scale));
+      animation: settle 0.45s ease-out both;
+      animation-delay: var(--solid-delay);
+    }
+
+    .molecule .barium,
+    .molecule .sulfate {
+      position: absolute;
+      border-radius: 999px;
+      box-shadow: 0 1px 3px rgb(15 23 42 / 0.18);
+    }
+
+    .molecule .barium {
+      left: 0;
+      top: 10px;
+      width: 18px;
+      height: 18px;
+      background: var(--blue);
+      outline: 2px solid #bfdbfe;
+    }
+
+    .molecule .sulfate {
+      left: 23px;
+      top: 5px;
+      width: 22px;
+      height: 22px;
+      background: var(--purple);
+      outline: 2px solid #e9d5ff;
+    }
+
+    .molecule .bond {
+      position: absolute;
+      left: 16px;
+      top: 18px;
+      width: 14px;
+      height: 4px;
+      border-radius: 999px;
+      background: #64748b;
+    }
+
+    .molecule .formula {
+      position: absolute;
+      left: 2px;
+      top: 25px;
+      color: var(--slate-700);
+      font-size: 9px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .solid-label {
+      position: absolute;
+      z-index: 5;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      border-radius: 8px;
+      background: rgb(255 255 255 / 0.88);
+      box-shadow: 0 2px 8px rgb(15 23 42 / 0.16);
+      padding: 6px 10px;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 16px;
+      color: var(--slate-700);
+      font-size: 0.93rem;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+    }
+
+    .result-box,
+    .explain-equation {
+      border-radius: 8px;
+      background: var(--slate-100);
+      padding: 16px;
+    }
+
+    .result-box {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .status {
+      display: flex;
+      gap: 12px;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 16px;
+      border: 1px solid;
+    }
+
+    .status.precipita {
+      background: var(--amber-soft);
+      border-color: var(--amber-line);
+    }
+
+    .status.equilibrio {
+      background: var(--green-soft);
+      border-color: var(--green-line);
+    }
+
+    .status.insaturada {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .explanation {
+      margin-top: 22px;
+      padding: 22px;
+    }
+
+    .explanation h2 {
+      margin-bottom: 12px;
+    }
+
+    .explanation p + p,
+    .explain-equation {
+      margin-top: 12px;
+    }
+
+    .explain-equation {
+      text-align: center;
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @keyframes drift {
+      0%, 100% {
+        translate: 0 0;
+      }
+      24% {
+        translate: var(--x1) var(--y1);
+      }
+      52% {
+        translate: var(--x2) var(--y2);
+      }
+      76% {
+        translate: var(--x3) var(--y3);
+      }
+    }
+
+    @keyframes settle {
+      from {
+        opacity: 0;
+        translate: 0 -22px;
+      }
+      to {
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+
+    @media (max-width: 800px) {
+      .controls,
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Simulação: Precipitação de Sulfato de Bário</h1>
+      <p>Ajuste as concentrações dos íons Ba²⁺ e SO₄²⁻ e observe se ocorre formação de BaSO₄(s).</p>
+    </header>
+
+    <section class="panel controls" aria-label="Controles da simulação">
+      <div class="control">
+        <label for="ba-range">[Ba²⁺] total: <output id="ba-label"></output> mol/L</label>
+        <input id="ba-range" type="range" min="0.00000001" max="0.01" step="0.00001" />
+        <input id="ba-number" type="number" step="0.00001" />
+      </div>
+
+      <div class="control">
+        <label for="so4-range">[SO₄²⁻] total: <output id="so4-label"></output> mol/L</label>
+        <input id="so4-range" type="range" min="0.00000001" max="0.01" step="0.00001" />
+        <input id="so4-number" type="number" step="0.00001" />
+      </div>
+
+      <div class="control">
+        <label for="volume-range">Volume da solução: <output id="volume-label"></output> mL</label>
+        <input id="volume-range" type="range" min="10" max="500" step="10" />
+        <button id="reset" type="button">↻ Resetar</button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="panel content">
+        <div class="title">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 3h6" /><path d="M10 3v5L4.5 19A2 2 0 0 0 6.3 22h11.4a2 2 0 0 0 1.8-3L14 8V3" />
+          </svg>
+          <h2>Representação visual</h2>
+        </div>
+
+        <div class="beaker" id="beaker">
+          <div class="liquid"></div>
+          <div id="ions"></div>
+          <div class="solid-layer" id="solid-layer"></div>
+          <div class="solid-label hidden" id="solid-label">BaSO₄(s)</div>
+        </div>
+
+        <div class="legend">
+          <span><i class="dot" style="background: var(--blue)"></i> Ba²⁺ livre</span>
+          <span><i class="dot" style="background: var(--purple)"></i> SO₄²⁻ livre</span>
+          <span><i class="dot" style="background: linear-gradient(90deg, var(--blue) 0 45%, var(--purple) 45% 100%)"></i> BaSO₄(s)</span>
+        </div>
+      </article>
+
+      <article class="panel content">
+        <div class="title">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-6.4L12 3 8 8.6C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z" />
+          </svg>
+          <h2>Resultado químico</h2>
+        </div>
+
+        <div class="result-box" id="results"></div>
+        <div class="status" id="status"></div>
+        <button id="toggle-explanation" type="button">Ocultar explicação</button>
+      </article>
+    </section>
+
+    <section class="panel explanation" id="explanation">
+      <h2>Como interpretar a simulação</h2>
+      <p>O sulfato de bário é pouco solúvel. Em água, uma pequena parte do sólido pode se dissolver, liberando Ba²⁺ e SO₄²⁻. O equilíbrio de solubilidade é representado por:</p>
+      <div class="explain-equation">BaSO₄(s) ⇌ Ba²⁺(aq) + SO₄²⁻(aq)</div>
+      <p>O Kps indica o limite de solubilidade. Quando o produto iônico Q = [Ba²⁺][SO₄²⁻] é menor que o Kps, não ocorre precipitação. Quando Q ultrapassa o Kps, o sistema forma BaSO₄(s) para diminuir as concentrações dos íons em solução.</p>
+      <p>Essa simulação pode ser usada em aula para discutir precipitação, solução saturada, produto iônico, equilíbrio heterogêneo e deslocamento do equilíbrio.</p>
+    </section>
+  </main>
+
+  <script>
+    const Kps = 1.1e-10;
+    const state = {
+      baTotal: 0.0002,
+      so4Total: 0.0002,
+      volume: 100,
+      showExplanation: true,
+    };
+
+    const nodes = {
+      baRange: document.querySelector("#ba-range"),
+      baNumber: document.querySelector("#ba-number"),
+      baLabel: document.querySelector("#ba-label"),
+      so4Range: document.querySelector("#so4-range"),
+      so4Number: document.querySelector("#so4-number"),
+      so4Label: document.querySelector("#so4-label"),
+      volumeRange: document.querySelector("#volume-range"),
+      volumeLabel: document.querySelector("#volume-label"),
+      reset: document.querySelector("#reset"),
+      ions: document.querySelector("#ions"),
+      solidLayer: document.querySelector("#solid-layer"),
+      solidLabel: document.querySelector("#solid-label"),
+      results: document.querySelector("#results"),
+      status: document.querySelector("#status"),
+      toggleExplanation: document.querySelector("#toggle-explanation"),
+      explanation: document.querySelector("#explanation"),
+    };
+
+    const baIons = Array.from({ length: 18 }, (_, i) => ({
+      type: "ba",
+      left: 12 + ((i * 23) % 72),
+      bottom: 24 + ((i * 17) % 50),
+      duration: 1.9 + (i % 5) * 0.35,
+      delay: i * -0.08,
+      x1: `${34 - (i % 3) * 16}px`,
+      y1: `${-22 + (i % 4) * 9}px`,
+      x2: `${-28 + (i % 4) * 8}px`,
+      y2: `${18 - (i % 5) * 6}px`,
+      x3: "18px",
+      y3: "-14px",
+    }));
+
+    const so4Ions = Array.from({ length: 18 }, (_, i) => ({
+      type: "so4",
+      left: 10 + ((i * 29) % 76),
+      bottom: 25 + ((i * 13) % 48),
+      duration: 2.1 + (i % 6) * 0.32,
+      delay: i * -0.09,
+      x1: `${-30 + (i % 4) * 12}px`,
+      y1: `${20 - (i % 5) * 7}px`,
+      x2: `${26 - (i % 5) * 7}px`,
+      y2: `${-24 + (i % 4) * 8}px`,
+      x3: "-16px",
+      y3: "16px",
+    }));
+
+    const crystals = Array.from({ length: 30 }, (_, i) => ({
+      left: 8 + ((i * 19) % 84),
+      bottom: 3 + ((i * 11) % 25),
+      rotate: `${-16 + ((i * 13) % 33)}deg`,
+      scale: 0.78 + (i % 5) * 0.08,
+      delay: `${i * 0.015}s`,
+    }));
+
+    function calculate() {
+      const BaT = state.baTotal;
+      const SO4T = state.so4Total;
+      const menor = Math.min(BaT, SO4T);
+      const Qantes = BaT * SO4T;
+      let baEq = BaT;
+      let so4Eq = SO4T;
+      let precipitado = 0;
+      let estado = "insaturada";
+
+      if (Qantes > Kps) {
+        const D = Math.max(0, Math.pow(BaT - SO4T, 2) + 4 * Kps);
+        const x = (BaT + SO4T - Math.sqrt(D)) / 2;
+        precipitado = Math.max(0, Math.min(x, menor));
+        baEq = Math.max(0, BaT - precipitado);
+        so4Eq = Math.max(0, SO4T - precipitado);
+        estado = "precipita";
+      } else if (Math.abs(Qantes - Kps) / Kps < 0.05) {
+        estado = "equilibrio";
+      }
+
+      const Qeq = baEq * so4Eq;
+      const volumeL = state.volume / 1000;
+      const massaBaSO4 = precipitado * volumeL * 233.39;
+      const porcentagemPrecipitada = menor > 0 ? (precipitado / menor) * 100 : 0;
+
+      return { Qantes, Qeq, baEq, so4Eq, precipitado, estado, massaBaSO4, porcentagemPrecipitada };
+    }
+
+    function createIon(ion, opacity) {
+      const el = document.createElement("span");
+      el.className = `ion ${ion.type}`;
+      el.title = ion.type === "ba" ? "Ba²⁺ livre" : "SO₄²⁻ livre";
+      el.style.left = `${ion.left}%`;
+      el.style.bottom = `${ion.bottom}%`;
+      el.style.setProperty("--duration", `${ion.duration}s`);
+      el.style.setProperty("--delay", `${ion.delay}s`);
+      el.style.setProperty("--x1", ion.x1);
+      el.style.setProperty("--y1", ion.y1);
+      el.style.setProperty("--x2", ion.x2);
+      el.style.setProperty("--y2", ion.y2);
+      el.style.setProperty("--x3", ion.x3);
+      el.style.setProperty("--y3", ion.y3);
+      el.style.setProperty("--opacity", opacity);
+      return el;
+    }
+
+    function createMolecule(crystal) {
+      const el = document.createElement("span");
+      el.className = "molecule";
+      el.title = "Molécula de BaSO₄(s)";
+      el.style.left = `${crystal.left}%`;
+      el.style.bottom = `${crystal.bottom}%`;
+      el.style.setProperty("--rotate", crystal.rotate);
+      el.style.setProperty("--scale", crystal.scale);
+      el.style.setProperty("--solid-delay", crystal.delay);
+      el.innerHTML = '<i class="barium"></i><i class="bond"></i><i class="sulfate"></i><i class="formula">BaSO₄</i>';
+      return el;
+    }
+
+    function syncControls() {
+      nodes.baRange.value = state.baTotal;
+      nodes.baNumber.value = state.baTotal;
+      nodes.baLabel.value = state.baTotal.toExponential(2);
+      nodes.so4Range.value = state.so4Total;
+      nodes.so4Number.value = state.so4Total;
+      nodes.so4Label.value = state.so4Total.toExponential(2);
+      nodes.volumeRange.value = state.volume;
+      nodes.volumeLabel.value = state.volume;
+    }
+
+    function render() {
+      const data = calculate();
+      const intensidade = Math.min(1, data.porcentagemPrecipitada / 100);
+      const moleculeCount = Math.round(4 + intensidade * 26);
+      const baOpacity = Math.max(0.22, data.baEq / Math.max(state.baTotal, 1e-12));
+      const so4Opacity = Math.max(0.22, data.so4Eq / Math.max(state.so4Total, 1e-12));
+
+      syncControls();
+
+      nodes.ions.replaceChildren(
+        ...baIons.map((ion) => createIon(ion, baOpacity)),
+        ...so4Ions.map((ion) => createIon(ion, so4Opacity))
+      );
+
+      nodes.solidLayer.replaceChildren();
+      if (data.estado === "precipita") {
+        nodes.solidLayer.replaceChildren(...crystals.slice(0, moleculeCount).map(createMolecule));
+        nodes.solidLabel.classList.remove("hidden");
+      } else {
+        nodes.solidLabel.classList.add("hidden");
+      }
+
+      nodes.results.innerHTML = `
+        <p><strong>Equilíbrio:</strong> BaSO₄(s) ⇌ Ba²⁺(aq) + SO₄²⁻(aq)</p>
+        <p><strong>Kps:</strong> 1,1 × 10⁻¹⁰</p>
+        <p><strong>Produto iônico inicial, Q:</strong> ${data.Qantes.toExponential(3)}</p>
+        <p><strong>Q no equilíbrio:</strong> ${data.Qeq.toExponential(3)}</p>
+        <p><strong>[Ba²⁺] no equilíbrio:</strong> ${data.baEq.toExponential(3)} mol/L</p>
+        <p><strong>[SO₄²⁻] no equilíbrio:</strong> ${data.so4Eq.toExponential(3)} mol/L</p>
+        <p><strong>Massa estimada de BaSO₄(s):</strong> ${(data.massaBaSO4 * 1000).toFixed(3)} mg</p>
+      `;
+
+      nodes.status.className = `status ${data.estado}`;
+      if (data.estado === "precipita") {
+        nodes.status.innerHTML = "<strong>!</strong><p>Como Q &gt; Kps, a solução está supersaturada e ocorre precipitação de BaSO₄ até que o produto das concentrações volte a ser aproximadamente igual ao Kps.</p>";
+      } else if (data.estado === "equilibrio") {
+        nodes.status.innerHTML = "<strong>✓</strong><p>A solução está próxima do equilíbrio. Nesse ponto, Q é aproximadamente igual ao Kps.</p>";
+      } else {
+        nodes.status.innerHTML = "<strong>✓</strong><p>Como Q &lt; Kps, a solução está insaturada em relação ao BaSO₄. Portanto, não há formação de precipitado.</p>";
+      }
+
+      nodes.explanation.classList.toggle("hidden", !state.showExplanation);
+      nodes.toggleExplanation.textContent = state.showExplanation ? "Ocultar explicação" : "Mostrar explicação";
+    }
+
+    function setNumber(key, value) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        state[key] = parsed;
+        render();
+      }
+    }
+
+    nodes.baRange.addEventListener("input", (event) => setNumber("baTotal", event.target.value));
+    nodes.baNumber.addEventListener("input", (event) => setNumber("baTotal", event.target.value));
+    nodes.so4Range.addEventListener("input", (event) => setNumber("so4Total", event.target.value));
+    nodes.so4Number.addEventListener("input", (event) => setNumber("so4Total", event.target.value));
+    nodes.volumeRange.addEventListener("input", (event) => setNumber("volume", event.target.value));
+    nodes.reset.addEventListener("click", () => {
+      state.baTotal = 0.0002;
+      state.so4Total = 0.0002;
+      state.volume = 100;
+      state.showExplanation = true;
+      render();
+    });
+    nodes.toggleExplanation.addEventListener("click", () => {
+      state.showExplanation = !state.showExplanation;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
